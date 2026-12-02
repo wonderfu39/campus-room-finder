@@ -1,0 +1,50 @@
+name: Publish course and portfolio releases
+
+on:
+  push:
+    tags: [v2.0.0]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: roomfinder-releases
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2.0.0
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Package the portable demo
+        run: |
+          npm install --global pnpm@11.25.0
+          pnpm --dir web install --frozen-lockfile
+          python3 scripts/build_preview.py "$RUNNER_TEMP/day"
+          (cd "$RUNNER_TEMP/day" && zip -qr "$RUNNER_TEMP/roomfinder-demo.zip" index.html media)
+          git archive --format=zip -o "$RUNNER_TEMP/course-requirements.zip" v2.0.0 docs/course
+      - name: Publish both verified tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git rev-parse --verify refs/tags/v1.0.0
+          git rev-parse --verify refs/tags/v2.0.0
+          if ! gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release create v1.0.0 "$RUNNER_TEMP/course-requirements.zip" --verify-tag --latest=false --title 'v1.0.0 · 期末版' \
+              --notes '学生选室、管理员登记及撤销临时用室、提醒换室。下载 Source code 后在根目录运行 docker compose up --build。附件提供定稿后的匿名需求报告和 UML 图。'
+          elif ! gh release view v1.0.0 --json assets --jq '.assets[].name' | grep -Fxq course-requirements.zip; then
+            gh release upload v1.0.0 "$RUNNER_TEMP/course-requirements.zip"
+          fi
+          if ! gh release view v2.0.0 >/dev/null 2>&1; then
+            gh release create v2.0.0 "$RUNNER_TEMP/roomfinder-demo.zip" --verify-tag --latest --title 'v2.0.0 · 面试版' \
+              --notes '三角色借用审批、时间轴和一次换室建议、实时通知和断线恢复。下载 roomfinder-demo.zip，解压并打开 index.html 即可免登录体验。仓库中的 docs/benchmark.md 记录本机实测。'
+          elif ! gh release view v2.0.0 --json assets --jq '.assets[].name' | grep -Fxq roomfinder-demo.zip; then
+            gh release upload v2.0.0 "$RUNNER_TEMP/roomfinder-demo.zip"
+          fi

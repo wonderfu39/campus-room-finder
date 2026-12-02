@@ -1,0 +1,59 @@
+{
+  "environment": {
+    "system": "Linux",
+    "os_release": "6.12.115+deb13.1-cloud-arm64",
+    "machine": "aarch64",
+    "logical_cpus": 3,
+    "python": "3.12.16",
+    "postgresql": "17.12 (Debian 17.12-1.pgdg13+1)",
+    "fastapi": "0.115.12",
+    "psycopg": "3.2.9",
+    "api_processes": 1,
+    "notification_workers": 1
+  },
+  "fixture": {
+    "rooms": 8,
+    "seed_slots": 9,
+    "student_followers": 30,
+    "test_day": "synthetic"
+  },
+  "follow": {
+    "attempts": 30,
+    "statuses": {
+      "201": 30
+    },
+    "p50_ms": 121.68,
+    "p95_ms": 128.85
+  },
+  "approval": {
+    "attempts": 100,
+    "statuses": {
+      "200": 1,
+      "409": 99
+    },
+    "p50_ms": 339.13,
+    "p95_ms": 406.51
+  },
+  "board": {
+    "attempts": 100,
+    "statuses": {
+      "200": 100
+    },
+    "p50_ms": 348.03,
+    "p95_ms": 436.24
+  },
+  "checks": {
+    "approved_overlaps": 1,
+    "partial_overlap": [
+      660,
+      690
+    ],
+    "adjacent": true,
+    "different_rooms": 2,
+    "recovered_inboxes": 30,
+    "unaffected_inbox": 0,
+    "replay_duplicates": 0,
+    "sse_reconnect": true,
+    "kept_end": 960
+  }
+}
