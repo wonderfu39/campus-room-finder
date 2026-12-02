@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
-import App from './App.vue'
 import './style.css'
-
-createApp(App).mount('#app')
+const entry = import.meta.env.VITE_DEMO === 'true'
+  ? import('./PreviewDay.vue')
+  : import('./App.vue')
+entry.then(({default: view})=>createApp(view).mount('#app'))

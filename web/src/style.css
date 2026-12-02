@@ -100,7 +100,24 @@ small { display: block }
  .login-layout {grid-template-columns:1fr;gap:22px;min-height:0}.login-panel {max-width:none}.entry-map {display:none}
 }
 @media(prefers-reduced-motion:reduce) { * {transition:none!important;scroll-behavior:auto!important} }
-@media (max-width: 760px) {
-  .times label { min-width: 0; }
-  .times input { min-width: 0; flex: 1; width: 0; }
-}
+.time-rail {margin:-6px 0 18px;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:10px 17px}
+.time-rail label {display:flex;align-items:center;gap:12px;white-space:nowrap}
+.time-rail input {flex:1;min-width:0;accent-color:var(--green);padding:0;margin:0}
+.time-rail b {font:600 .85rem ui-monospace,monospace}
+.time-rail small {display:flex;justify-content:space-between;font-size:.68rem}
+.check {display:flex;align-items:center;gap:8px;margin:10px 0}
+.check input {width:16px;height:16px;accent-color:var(--green);padding:0;margin:0}
+.route,.booking {border-top:1px solid var(--line);padding:12px 0}
+.booking-track {height:6px;border-radius:2px;background:#d9e8d4;position:relative;margin:6px 0}
+.booking-track i {position:absolute;height:100%;background:#b64d25;border-radius:2px}
+.booking button {margin-top:6px}
+.conflict {color:#923a1c}
+.sync-status {font-size:.7rem;color:var(--green)}
+.recording {max-width:500px}
+.recording video {width:100%;aspect-ratio:16/9;background:var(--ink);border-radius:4px}
+.launch {margin-top:20px;padding-inline:20px}
+.scenario {display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.scenario button[aria-pressed=true] {background:var(--green);color:white}
+.preview-end {color:white;display:flex;align-items:center;gap:10px}
+.preview-end select {width:auto;color:var(--ink);margin:0}
+@media (max-width:760px) { .times label {min-width:0} .times input {min-width:0;flex:1;width:0} .sync-status {display:none} }

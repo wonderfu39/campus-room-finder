@@ -4,7 +4,8 @@ export interface Slot { id: number; title: string; start: number; end: number; k
 export interface Room { id: string; floor: number; opens: number; closes: number; available_until: number | null; eligible: boolean; slots: Slot[] }
 export interface Plan { id: number; room_id: string; start: number; end: number; status: string; switch_at: number | null; alternatives: string[] }
 export interface Notice { id: number; message: string; room_id: string; plan_id: number }
-export interface Board { start: number; end: number; rooms: Room[]; plans: Plan[]; notifications: Notice[]; routes: {first:string; second:string; switch_at:number}[] }
+export interface Booking { id:number; room_id:string; title:string; start:number; end:number; status:'pending'|'approved'|'cancelled'; owner:string }
+export interface Board { start: number; end: number; rooms: Room[]; plans: Plan[]; notifications: Notice[]; routes: {first:string; second:string; switch_at:number;arrival_at:number;start:number;end:number;walk_minutes:number}[] }
 export const time = (mins: number) => [Math.floor(mins / 60), mins % 60].map(n => String(n).padStart(2, '0')).join(':')
 export function minutes(value: string) {
   const [hour, minute] = value.split(':').map(Number)
