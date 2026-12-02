@@ -1,57 +1,52 @@
 <script setup lang="ts">
 import { time } from './model'
-defineProps<{ start: number; end: number; min?: number; max?: number; step?: number }>()
+
+withDefaults(
+  defineProps<{ start: number; end: number; min?: number; max?: number; step?: number }>(),
+  {
+    min: 480,
+    max: 1315,
+    step: 5,
+  },
+)
 defineEmits<{ move: [number] }>()
 </script>
+
 <template>
   <div class="start-rail">
-    <label
-      ><span
-        >拖动查看其他时刻 <b>{{ time(start) }}</b></span
-      >
-      <input
-        aria-label="查看起点"
-        data-testid="time-slider"
-        type="range"
-        :min="min ?? 480"
-        :max="max ?? 1315"
-        :step="step ?? 5"
-        :value="start"
-        :aria-valuetext="time(start)"
-        @input="$emit('move', Number(($event.target as HTMLInputElement).value))"
-      />
-    </label>
-    <small
-      ><span>{{ time(min ?? 480) }}</span
-      ><span>自习到 {{ time(end) }}</span
-      ><span>{{ time(max ?? 1315) }}</span></small
-    >
+    <label for="study-start-slider">拖动调整自习开始时间</label>
+    <input
+      id="study-start-slider"
+      data-testid="time-slider"
+      type="range"
+      :min="min"
+      :max="max"
+      :step="step"
+      :value="start"
+      :aria-valuetext="time(start)"
+      @input="$emit('move', Number(($event.target as HTMLInputElement).value))"
+    />
+    <div class="rail-scale" data-testid="start-time-scale" aria-hidden="true">
+      <time>{{ time(min) }}</time>
+      <time>{{ time(max) }}</time>
+    </div>
+    <p class="study-period">
+      自习时段 <strong data-testid="study-period">{{ time(start) }}–{{ time(end) }}</strong>
+    </p>
   </div>
 </template>
+
 <style scoped>
 .start-rail {
   min-width: 0;
+  display: grid;
+  gap: 3px;
   color: #505148;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .start-rail label {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  font-family: inherit;
-  font-size: 13px;
   font-weight: 500;
-  line-height: 1.5;
-}
-.start-rail label > span {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-}
-.start-rail b {
-  font-size: 14px;
-  color: #81432e;
-  font-variant-numeric: tabular-nums;
 }
 .start-rail input {
   width: 100%;
@@ -62,12 +57,19 @@ defineEmits<{ move: [number] }>()
   padding: 0;
   accent-color: #a14d32;
   cursor: pointer;
-  display: block;
 }
-.start-rail small {
+.rail-scale {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
-  color: #6e6e63;
+  color: #66675d;
+  font-size: 12px;
+}
+.study-period {
+  margin: 6px 0 0;
+  white-space: nowrap;
+  color: #66675d;
+}
+.study-period strong {
+  color: #81432e;
 }
 </style>
