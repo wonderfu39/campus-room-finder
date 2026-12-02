@@ -2,9 +2,9 @@
 
 **我想自习到 16:00，哪间教室能一直用？** 在教学楼平面图上选定 305。下午临时增加答辩后，系统会告诉你何时需要离开、为什么可以换到 308，并保留原定结束时间。
 
-**[体验演示日 · 下载离线互动版](../../releases/download/v2.0.0/roomfinder-demo.zip)**　·　[观看 45 秒多端实录](docs/media/multi-role.mp4)　·　[两个版本的发布说明](../../releases)
+**[在线体验演示日](https://wonderfu39.github.io/campus-room-finder/)**　·　[下载离线互动版](https://github.com/wonderfu39/campus-room-finder/releases/download/v2.0.0/roomfinder-demo.zip)　·　[观看 45 秒多端实录](https://wonderfu39.github.io/campus-room-finder/media/multi-role.mp4)　·　[两个版本的发布说明](https://github.com/wonderfu39/campus-room-finder/releases)
 
-[![打开三角色演示录屏](docs/media/poster.jpg)](docs/media/multi-role.mp4)
+[![打开三角色演示录屏](docs/media/poster.jpg)](https://wonderfu39.github.io/campus-room-finder/media/multi-role.mp4)
 
 互动版可直接打开解压后的 `index.html`。GitHub Pages 发布的网站也使用这套界面，访客可以免登录拖动时间轴、模拟 305 被借用，再查看 308 的推荐理由。完整应用另有三个角色的独立会话，所有操作会写入 PostgreSQL。
 
