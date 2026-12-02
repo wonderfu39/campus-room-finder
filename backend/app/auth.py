@@ -8,7 +8,13 @@ from pydantic import BaseModel, Field
 from .db import connect
 
 router = APIRouter()
-ROLES = {"student": "student", "admin": "admin"}
+ROLES = {
+    "student": "student",
+    "admin": "admin",
+    "admin2": "admin",
+    "club": "club",
+    "club2": "club",
+}
 ROLES.update({f"student{i}": "student" for i in range(1, 31)})
 
 
@@ -39,15 +45,23 @@ def require(user, role):
 
 @router.post("/session")
 def login(data: Login, response: Response, room_session: str = Cookie(default="")):
-    if data.username not in ROLES or not compare_digest(data.password.encode(), b"roomdemo"):
+    if data.username not in ROLES or not compare_digest(
+        data.password.encode(), b"roomdemo"
+    ):
         raise HTTPException(401, "演示账号或密码错误")
     token = token_urlsafe(32)
     with connect() as conn:
-        conn.execute("DELETE FROM sessions WHERE expires_at<=now() OR token_hash=%s",
-                     (fingerprint(room_session),))
-        conn.execute("INSERT INTO sessions(token_hash,username) VALUES (%s,%s)",
-                     (fingerprint(token), data.username))
-    response.set_cookie("room_session", token, max_age=86400, httponly=True, samesite="strict", path="/")
+        conn.execute(
+            "DELETE FROM sessions WHERE expires_at<=now() OR token_hash=%s",
+            (fingerprint(room_session),),
+        )
+        conn.execute(
+            "INSERT INTO sessions(token_hash,username) VALUES (%s,%s)",
+            (fingerprint(token), data.username),
+        )
+    response.set_cookie(
+        "room_session", token, max_age=86400, httponly=True, samesite="strict", path="/"
+    )
     return {"username": data.username, "role": ROLES[data.username]}
 
 
@@ -59,6 +73,8 @@ def session(room_session: str = Cookie(default="")):
 @router.delete("/session")
 def logout(response: Response, room_session: str = Cookie(default="")):
     with connect() as conn:
-        conn.execute("DELETE FROM sessions WHERE token_hash=%s", (fingerprint(room_session),))
+        conn.execute(
+            "DELETE FROM sessions WHERE token_hash=%s", (fingerprint(room_session),)
+        )
     response.delete_cookie("room_session", path="/")
     return {"ok": True}

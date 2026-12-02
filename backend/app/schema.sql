@@ -38,3 +38,30 @@ CREATE TABLE IF NOT EXISTS notifications (
     message text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS notifications_owner_id ON notifications(owner,id DESC);
+
+CREATE TABLE IF NOT EXISTS borrow_requests (
+    id bigserial PRIMARY KEY,
+    owner text NOT NULL,
+    room_id text NOT NULL REFERENCES rooms,
+    title text NOT NULL,
+    start_min integer NOT NULL,
+    end_min integer NOT NULL,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','cancelled')),
+    slot_id bigint UNIQUE REFERENCES occupancies ON DELETE SET NULL,
+    CHECK (0 <= start_min AND start_min < end_min AND end_min <= 1440)
+);
+CREATE TABLE IF NOT EXISTS outbox (
+    id bigserial PRIMARY KEY,
+    room_id text NOT NULL REFERENCES rooms,
+    message text NOT NULL,
+    recipients jsonb NOT NULL,
+    delivered_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS outbox_pending ON outbox(id) WHERE delivered_at IS NULL;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS event_id bigint REFERENCES outbox;
+CREATE UNIQUE INDEX IF NOT EXISTS one_notice_per_recipient ON notifications(event_id,owner);
+CREATE TABLE IF NOT EXISTS board_revision (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    revision bigint NOT NULL DEFAULT 0
+);
+INSERT INTO board_revision(singleton) VALUES (true) ON CONFLICT DO NOTHING;

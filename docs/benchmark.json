@@ -1,0 +1,59 @@
+{
+  "environment": {
+    "system": "Darwin",
+    "os_release": "25.6.0",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "python": "3.12.14",
+    "postgresql": "17.12",
+    "fastapi": "0.115.12",
+    "psycopg": "3.2.9",
+    "api_processes": 1,
+    "notification_workers": 1
+  },
+  "fixture": {
+    "rooms": 8,
+    "seed_slots": 9,
+    "student_followers": 30,
+    "test_day": "synthetic"
+  },
+  "follow": {
+    "attempts": 30,
+    "statuses": {
+      "201": 30
+    },
+    "p50_ms": 39.19,
+    "p95_ms": 42.36
+  },
+  "approval": {
+    "attempts": 100,
+    "statuses": {
+      "200": 1,
+      "409": 99
+    },
+    "p50_ms": 113.87,
+    "p95_ms": 158.44
+  },
+  "board": {
+    "attempts": 100,
+    "statuses": {
+      "200": 100
+    },
+    "p50_ms": 112.66,
+    "p95_ms": 149.49
+  },
+  "checks": {
+    "approved_overlaps": 1,
+    "partial_overlap": [
+      660,
+      690
+    ],
+    "adjacent": true,
+    "different_rooms": 2,
+    "recovered_inboxes": 30,
+    "unaffected_inbox": 0,
+    "replay_duplicates": 0,
+    "sse_reconnect": true,
+    "kept_end": 960
+  }
+}

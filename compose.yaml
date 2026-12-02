@@ -24,6 +24,15 @@ services:
       interval: 5s
       timeout: 4s
       retries: 20
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql://roomfinder:localdemo@db:5432/roomfinder
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: on-failure
   web:
     build: ./web
     ports:
