@@ -1,7 +1,8 @@
 """Export static timeline states using the same availability rules as FastAPI.
 
 Run from web/ with python3 scripts/export_demo.py after editing the sample timetable.
-The Pages client reads the exported states, without a second scheduling algorithm.
+The interactive browser version starts from these rooms. Run the golden checks with
+node scripts/check-preview.mjs to compare its live calculations with Python.
 """
 from copy import deepcopy
 import json
@@ -26,10 +27,10 @@ changed = deepcopy(initial)
 r305 = next(room for room in changed if room["id"] == "305")
 r305["slots"].insert(0, dict(id=len(courses)+1, title="临时答辩", start=910, end=970, kind="temporary"))
 
-def snapshot(schedule):
+def snapshot(schedule, ends=(960, 1050)):
     timetable = {}
     for minute in range(840, 956, 5):
-        for end in (960, 1050):
+        for end in ends:
             timetable[f"{minute}-{end}"] = {
                 "until": [free_until(room, minute) for room in schedule],
                 "eligible": [room["id"] for room in schedule if covers(room, minute, end)],
@@ -37,4 +38,13 @@ def snapshot(schedule):
             }
     return {"rooms": schedule, "timetable": timetable}
 
-(web / "src/demo-day.json").write_text(json.dumps([snapshot(initial), snapshot(changed)], ensure_ascii=False, separators=(",", ":")) + "\n")
+if __name__ == "__main__":
+    # Extended checks include the first 305 class boundary and the next 308 class.
+    extended = "--golden" in sys.argv
+    ends = (960, 990, 1020, 1050) if extended else (960, 1050)
+    samples = [snapshot(initial, ends), snapshot(changed, ends)]
+    content = json.dumps(samples, ensure_ascii=False, separators=(",", ":"))
+    if extended:
+        print(content)
+    else:
+        (web / "src/demo-day.json").write_text(content + "\n")

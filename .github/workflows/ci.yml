@@ -26,6 +26,7 @@ jobs:
       - name: Build and verify the standalone preview
         run: |
           python3 scripts/build_preview.py "$RUNNER_TEMP/roomfinder-preview"
+          node web/scripts/check-preview.mjs
           git diff --exit-code -- web/src/demo-day.json
           node scripts/check_preview.cjs "$RUNNER_TEMP/roomfinder-preview/index.html"
       - name: Start the complete demo
@@ -37,6 +38,7 @@ jobs:
           docker compose exec -T api python -m unittest discover -s tests
           python3 tests/course_flow.py
           node tests/course.cjs
+          node tests/timeline.cjs
           node tests/portfolio.cjs
       - name: Exercise concurrent approval, outbox recovery and reconnection
         run: docker compose exec -T api python tests/acceptance.py --json /tmp/benchmark.json

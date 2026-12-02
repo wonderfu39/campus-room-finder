@@ -26,6 +26,7 @@ jobs:
           npm install --global pnpm@11.25.0
           pnpm --dir web install --frozen-lockfile
           python3 scripts/build_preview.py "$RUNNER_TEMP/roomfinder-preview"
+          (cd "$RUNNER_TEMP/roomfinder-preview" && zip -q -r roomfinder-demo.zip index.html media)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

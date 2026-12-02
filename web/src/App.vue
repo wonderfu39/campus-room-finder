@@ -1,114 +1,177 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import AdminPanel from './AdminPanel.vue'
-import BorrowPanel from './BorrowPanel.vue'
-import TimeRail from './TimeRail.vue'
-import RoomDetails from './RoomDetails.vue'
-import FloorMap from './FloorMap.vue'
-import { api, ApiError, minutes, time, type Board, type Booking, type Session } from './model'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import AppIcon from './AppIcon.vue'
+import RoleEntry from './RoleEntry.vue'
+import StudentDesk from './StudentDesk.vue'
+import StaffDesk from './StaffDesk.vue'
+import {
+  api,
+  ApiError,
+  minutes,
+  time,
+  type Board,
+  type Booking,
+  type Session,
+  type Role,
+} from './model'
 
-const user = ref<Session | null>(null),
-  board = ref<Board | null>(null)
-const username = ref('student'),
-  password = ref('roomdemo'),
-  busy = ref(false),
-  error = ref(''),
-  info = ref('')
-const requests = ref<Booking[]>([]),
-  allowSwitch = ref(false),
-  connected = ref(false)
-let stream: EventSource | null = null
+const props = withDefaults(defineProps<{ preview?: boolean }>(), {
+  preview: false,
+})
+const legacyNav = document.querySelector<HTMLElement>('body > nav[aria-label="切换工作台"]')
+const localHub =
+  document.querySelector<HTMLMetaElement>('meta[name="roomfinder-hub"]')?.content ||
+  legacyNav?.querySelector('a')?.href
+legacyNav?.remove()
+
+const names: Record<Role, string> = {
+  student: '学生',
+  club: '社团',
+  admin: '管理员',
+}
+const tasks: Record<Role, string> = {
+  student: '找自习教室',
+  club: '申请借教室',
+  admin: '处理用室申请',
+}
+const icons: Record<Role, string> = {
+  student: 'book',
+  club: 'calendar',
+  admin: 'inbox',
+}
+const roleList: Role[] = ['student', 'club', 'admin']
+const session = ref<Session | null>(null)
+const board = ref<Board | null>(null)
+const bookings = ref<Booking[]>([])
+const initializing = ref(true)
+const busy = ref(false)
 const start = ref('14:00'),
-  end = ref('16:00'),
-  chosen = ref('305')
-const room = computed(() => board.value?.rooms.find((r) => r.id === chosen.value))
-const startNum = computed(() => minutes(start.value)),
-  endNum = computed(() => minutes(end.value))
-const names = { student: '学生', admin: '管理员', club: '借用人' }
-let revision = 0
-function report(e: unknown) {
-  error.value = e instanceof Error ? e.message : '无法连接服务。'
+  end = ref('16:00')
+const problem = ref(''),
+  actionError = ref(''),
+  feedback = ref('')
+const online = ref(navigator.onLine),
+  connected = ref(false)
+const syncStatus = computed(() =>
+  connected.value ? '实时同步' : online.value ? '同步中' : '已离线',
+)
+const menu = ref(false),
+  menuRoot = ref<HTMLElement>(),
+  menuButton = ref<HTMLButtonElement>()
+const content = ref<HTMLElement>()
+let stream: EventSource | null = null
+let requestNumber = 0
+let feedbackTimer: ReturnType<typeof setTimeout>
+let queryTimer: ReturnType<typeof setTimeout> | undefined
+const validTime = computed(
+  () => Number.isFinite(minutes(start.value)) && minutes(start.value) < minutes(end.value),
+)
+function announce(message: string) {
+  clearTimeout(feedbackTimer)
+  feedback.value = message
+  if (message)
+    feedbackTimer = setTimeout(() => {
+      feedback.value = ''
+    }, 5200)
+}
+function showError(e: unknown, action = false) {
   if (e instanceof ApiError && e.status === 401) {
-    user.value = null
+    session.value = null
     board.value = null
   }
+  const target = action ? actionError : problem
+  target.value =
+    e instanceof TypeError
+      ? '暂时无法连接，请检查网络后重试。'
+      : e instanceof Error
+        ? e.message
+        : '没有完成，请重试。'
 }
 async function refresh() {
-  const rev = ++revision
-  if (!user.value) return
-  if (!(startNum.value >= 0 && endNum.value <= 1440 && startNum.value < endNum.value)) {
-    board.value = null
-    error.value = '结束时间需要晚于开始时间。'
-    return
-  }
+  const version = ++requestNumber
+  const user = session.value
+  if (!user) return
   try {
-    const [data, items] = await Promise.all([
-      api<Board>('/board?start=' + startNum.value + '&end=' + endNum.value),
-      user.value.role === 'student' ? Promise.resolve([]) : api<Booking[]>('/requests'),
+    const isQuery = user.role === 'student' && validTime.value
+    const a = isQuery ? minutes(start.value) : (board.value?.start ?? 840)
+    const b = isQuery ? minutes(end.value) : (board.value?.end ?? 960)
+    const [next, items] = await Promise.all([
+      api<Board>(`/board?start=${a}&end=${b}`),
+      user.role === 'student' ? Promise.resolve([]) : api<Booking[]>('/requests'),
     ])
-    if (rev !== revision) return
-    board.value = data
-    requests.value = items
-    error.value = ''
+    if (version !== requestNumber) return
+    board.value = next
+    bookings.value = items
+    problem.value = ''
   } catch (e) {
-    if (rev === revision) {
-      board.value = null
-      report(e)
-    }
+    if (version === requestNumber) showError(e)
   }
 }
-async function login() {
+async function login(username: string, password = 'roomdemo') {
+  if (busy.value) return
   busy.value = true
-  error.value = ''
-  info.value = ''
+  problem.value = ''
+  actionError.value = ''
+  menu.value = false
   try {
-    user.value = await api<Session>('/session', 'POST', {
-      username: username.value,
-      password: password.value,
+    const result = await api<Session>('/session', 'POST', {
+      username,
+      password,
     })
+    board.value = null
+    bookings.value = []
+    announce('')
+    session.value = result
     await refresh()
+    window.scrollTo(0, 0)
+    await nextTick()
+    content.value?.focus({ preventScroll: true })
   } catch (e) {
-    report(e)
+    showError(e)
   } finally {
     busy.value = false
   }
 }
-async function logout() {
+async function leave() {
   try {
     await api('/session', 'DELETE')
-    ++revision
-    user.value = null
+    ++requestNumber
+    session.value = null
     board.value = null
-    info.value = ''
-    error.value = ''
+    bookings.value = []
+    menu.value = false
+    problem.value = ''
+    actionError.value = ''
+    announce('')
+    window.scrollTo(0, 0)
   } catch (e) {
-    report(e)
+    showError(e)
   }
 }
 async function mutate(path: string, method: string, data: unknown, message: string) {
   if (busy.value) return
   busy.value = true
-  info.value = ''
-  error.value = ''
+  actionError.value = ''
+  announce('')
   try {
     await api(path, method, data)
     await refresh()
-    info.value = message
+    announce(message)
   } catch (e) {
-    report(e)
+    showError(e, true)
   } finally {
     busy.value = false
   }
 }
-function moveStart(value: number) {
-  if (value >= endNum.value) end.value = time(Math.min(1320, value + 120))
-  start.value = time(value)
+function move(minute: number) {
+  if (minute >= minutes(end.value)) end.value = time(Math.min(1320, minute + 120))
+  start.value = time(minute)
 }
 function connect() {
   stream?.close()
   stream = null
   connected.value = false
-  if (!user.value || !navigator.onLine) return
+  if (!session.value || props.preview || !online.value) return
   const feed = new EventSource('/api/events')
   stream = feed
   feed.onopen = () => {
@@ -124,246 +187,183 @@ function connect() {
     if (stream === feed) void refresh()
   })
 }
-function resume() {
+function networkChanged() {
+  online.value = navigator.onLine
   connect()
-  if (user.value) void refresh()
+  if (online.value && session.value) void refresh()
 }
-watch(user, connect)
-onUnmounted(() => {
-  stream?.close()
-  stream = null
-  window.removeEventListener('online', resume)
-  window.removeEventListener('offline', connect)
+function outside(event: PointerEvent) {
+  if (!menuRoot.value?.contains(event.target as Node)) menu.value = false
+}
+function keydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && menu.value) {
+    menu.value = false
+    menuButton.value?.focus()
+  }
+}
+watch(session, (next) => {
+  document.title = next ? tasks[next.role] + ' · 哪间空' : '哪间空 · 校园教室'
+  connect()
 })
-onMounted(async () => {
-  window.addEventListener('online', resume)
-  window.addEventListener('offline', connect)
-  try {
-    user.value = await api<Session>('/session')
-    await refresh()
-  } catch (e) {
-    if (!(e instanceof ApiError && e.status === 401)) report(e)
+watch([start, end], () => {
+  if (session.value?.role !== 'student' || !validTime.value) return
+  if (props.preview) {
+    void refresh()
+    return
+  }
+  // Sample a continuous drag while the thumb keeps following the pointer locally.
+  if (queryTimer === undefined) {
+    queryTimer = setTimeout(() => {
+      queryTimer = undefined
+      if (session.value?.role === 'student' && validTime.value) void refresh()
+    }, 75)
   }
 })
-watch([start, end], refresh)
+onMounted(async () => {
+  window.addEventListener('online', networkChanged)
+  window.addEventListener('offline', networkChanged)
+  document.addEventListener('pointerdown', outside)
+  document.addEventListener('keydown', keydown)
+  if (!props.preview) {
+    try {
+      session.value = await api<Session>('/session')
+      await refresh()
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 401)) showError(e)
+    }
+  }
+  initializing.value = false
+})
+onUnmounted(() => {
+  clearTimeout(queryTimer)
+  stream?.close()
+  clearTimeout(feedbackTimer)
+  window.removeEventListener('online', networkChanged)
+  window.removeEventListener('offline', networkChanged)
+  document.removeEventListener('pointerdown', outside)
+  document.removeEventListener('keydown', keydown)
+})
 </script>
+
 <template>
-  <header class="mast">
-    <div class="mast-inner">
-      <a class="brand" href="./" aria-label="哪间空首页"
-        ><i class="mark" aria-hidden="true"></i>哪间空</a
-      ><span class="mast-divider"></span><span class="mast-caption">校园教室导览</span
-      ><span class="mast-spacer"></span
-      ><template v-if="user"
-        ><span class="sync-status" aria-live="polite">{{
-          connected ? '实时同步' : '正在连接'
-        }}</span
-        ><span class="identity">{{ names[user.role] }} · {{ user.username }}</span
-        ><button class="plain" @click="logout">退出</button></template
-      >
-    </div>
-  </header>
-  <main v-if="!user" class="login-layout">
-    <section class="login-story">
-      <span class="eyebrow">教学楼 A / 三层</span>
-      <h1>找一间，<br />能坐到下课的教室。</h1>
-      <p>按预计结束时间查找可连续使用的教室，安排有变时及时换室。</p>
-      <div class="entry-map" aria-hidden="true">
-        <span v-for="n in 8" :key="n" :class="{ lit: n === 5 }">{{ 300 + n }}</span>
-      </div>
-    </section>
-    <section class="panel login-panel">
-      <span class="eyebrow">教学楼工作台</span>
-      <h2>进入演示日</h2>
-      <form class="stack" @submit.prevent="login">
-        <div class="quick">
-          <button
-            type="button"
-            @click="username = 'student'"
-            :class="{ active: username === 'student' }"
-          >
-            学生</button
-          ><button
-            type="button"
-            @click="username = 'admin'"
-            :class="{ active: username === 'admin' }"
-          >
-            管理员</button
-          ><button
-            type="button"
-            @click="username = 'club'"
-            :class="{ active: username === 'club' }"
-          >
-            借用人
-          </button>
-        </div>
-        <label
-          >演示账号<input data-testid="account" v-model="username" required autocomplete="username"
-        /></label>
-        <label
-          >密码<input
-            data-testid="password"
-            type="password"
-            v-model="password"
-            required
-            autocomplete="current-password"
-        /></label>
-        <button class="primary" data-testid="login" :disabled="busy">
-          进入工作台 <span>→</span>
+  <div class="app-shell">
+    <a class="skip" href="#main-content">跳到主要内容</a>
+    <header class="app-bar">
+      <div class="app-bar-inner">
+        <a v-if="localHub" :href="localHub" class="wordmark" aria-label="哪间空，返回工作台入口"
+          ><span class="brand-icon"><AppIcon name="door" :size="23" /></span>哪间空</a
+        >
+        <button
+          v-else-if="preview && session"
+          class="wordmark"
+          @click="leave"
+          aria-label="哪间空，返回角色选择"
+        >
+          <span class="brand-icon"><AppIcon name="door" :size="23" /></span>哪间空
         </button>
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-      </form>
-    </section>
-  </main>
-  <main v-else class="workspace">
-    <section class="topline">
-      <div>
-        <span class="eyebrow">校园空间 / 演示日</span>
-        <h1>{{ user.role === 'student' ? '自习教室' : '用室工作台' }}</h1>
-      </div>
-      <button class="refresh" data-testid="refresh" @click="refresh">↻ 刷新安排</button>
-    </section>
-    <div class="query">
-      <div><span class="eyebrow">自习时段</span><strong>计划学到几点？</strong></div>
-      <div class="times">
-        <label>从<input data-testid="query-start" type="time" v-model="start" /></label
-        ><span>→</span><label>到<input data-testid="query-end" type="time" v-model="end" /></label>
-      </div>
-      <span v-if="board" class="result"
-        ><b>{{ board.rooms.filter((r) => r.eligible).length }}</b> 间整段可用</span
-      >
-    </div>
-    <TimeRail :start="startNum" :end="endNum" @move="moveStart" />
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="info" class="success" role="status">{{ info }}</p>
-    <div v-if="board" class="layout">
-      <div class="left">
-        <FloorMap
-          :rooms="board.rooms"
-          :selected="chosen"
-          :start="startNum"
-          @select="chosen = $event"
-        />
-        <RoomDetails v-if="room" :room="room" :start="board.start">
+        <span v-else class="wordmark"
+          ><span class="brand-icon"><AppIcon name="door" :size="23" /></span>哪间空</span
+        >
+        <span class="header-context">校园教室</span>
+        <div v-if="session" ref="menuRoot" class="session-tools">
+          <span v-if="preview" class="preview-indicator">互动演示</span>
+          <span
+            v-else
+            class="live-indicator"
+            :class="{ synced: connected }"
+            role="status"
+            :title="syncStatus"
+            ><i aria-hidden="true"></i><span class="sync-text">{{ syncStatus }}</span></span
+          >
           <button
-            v-if="user.role === 'student'"
-            class="primary"
-            data-testid="follow"
-            :disabled="
-              !room.eligible ||
-              busy ||
-              board.plans.some(
-                (p) => p.room_id === room?.id && p.start === startNum && p.end === endNum
-              )
-            "
-            @click="
-              mutate(
-                '/plans',
-                'POST',
-                { room_id: room.id, start: startNum, end: endNum },
-                '已关注本次自习。'
-              )
-            "
+            ref="menuButton"
+            class="role-menu-button"
+            :aria-expanded="menu"
+            aria-controls="identity-options"
+            aria-label="切换角色"
+            @click="menu = !menu"
           >
-            关注本次自习
+            <AppIcon :name="icons[session.role]" :size="16" />{{ names[session.role]
+            }}<span class="switch-label">切换</span><AppIcon name="chevron" :size="13" />
           </button>
-        </RoomDetails>
-        <section class="panel" v-if="user.role === 'student'">
-          <h2>接续自习方案</h2>
-          <label class="check"
-            ><input
-              type="checkbox"
-              data-testid="allow-switch"
-              v-model="allowSwitch"
-            />接受同楼换一次教室</label
-          >
-          <template v-if="allowSwitch"
-            ><p v-if="board.rooms.some((r) => r.eligible)" class="muted">
-              已有教室可连续使用至 {{ end }}，优先选择整段自习。
-            </p>
-            <p v-else-if="!board.routes.length" class="muted">暂无可覆盖此时段的接续方案。</p>
-            <article v-for="r in board.routes" :key="r.first + '-' + r.second" class="route">
-              <b>{{ r.first }} → {{ r.second }}</b
-              ><small
-                >{{ time(r.start) }}–{{ time(r.switch_at) }} 在 {{ r.first }}，步行
-                {{ r.walk_minutes }} 分钟，{{ time(r.arrival_at) }}–{{ time(r.end) }} 在
-                {{ r.second }}。</small
-              >
-            </article>
-          </template>
-        </section>
-      </div>
-      <aside>
-        <template v-if="user.role === 'student'">
-          <section class="panel">
-            <span class="eyebrow">个人安排</span>
-            <h2>我的自习</h2>
-            <p v-if="!board.plans.length" class="muted">
-              选择一间整段可用的教室，关注后即可收到换室提醒。
-            </p>
-            <article v-for="p in board.plans" :key="p.id" class="plan">
-              <div class="section-heading">
-                <strong>{{ p.room_id }} 教室</strong
+          <Transition name="menu-pop"
+            ><div v-if="menu" id="identity-options" class="identity-menu">
+              <template v-if="preview"
                 ><button
-                  class="plain"
-                  :disabled="busy"
-                  @click="mutate('/plans/' + p.id, 'DELETE', undefined, '已取消关注。')"
+                  v-for="r in roleList"
+                  :key="r"
+                  :data-testid="'switch-role-' + r"
+                  :aria-current="r === session.role"
+                  @click="login(r)"
                 >
-                  取消关注
+                  <AppIcon :name="icons[r]" :size="17" />{{ tasks[r]
+                  }}<AppIcon v-if="r === session.role" name="check" :size="15" />
                 </button>
-              </div>
-              <small>{{ time(p.start) }}–{{ time(p.end) }}</small>
-              <div v-if="p.status === 'affected'" class="warning">
-                <strong>安排变更</strong>
-                <p>
-                  从 {{ time(p.switch_at ?? p.start) }} 起需要换室，原定结束时间为
-                  {{ time(p.end) }}。
-                </p>
-                <p v-if="!p.alternatives.length">暂无覆盖剩余时段的备选教室。</p>
-                <button
-                  v-for="alt in p.alternatives"
-                  :key="alt"
-                  class="primary"
-                  :disabled="busy"
-                  :data-testid="'switch-' + alt"
-                  @click="
-                    mutate(
-                      '/plans/' + p.id + '/switch',
-                      'POST',
-                      { room_id: alt },
-                      '已改选 ' + alt + ' 教室。'
-                    )
-                  "
-                >
-                  改去 {{ alt }} →
-                </button>
-              </div>
-            </article>
-          </section>
-          <section class="panel">
-            <span class="eyebrow">站内收件箱</span>
-            <h2>
-              换室提醒 <span class="count">{{ board.notifications.length }}</span>
-            </h2>
-            <p v-if="!board.notifications.length" class="muted">暂无安排变更。</p>
-            <p v-for="n in board.notifications" :key="n.id" class="notice">{{ n.message }}</p>
-          </section>
-        </template>
-        <BorrowPanel
-          v-if="user.role !== 'student'"
-          :items="requests"
-          :board="board"
-          :user="user"
-          @changed="refresh"
-        />
-        <AdminPanel
-          v-if="user.role === 'admin'"
-          :board="board"
+                <button class="menu-last" @click="leave">返回角色选择</button>
+              </template>
+              <a v-else-if="localHub" :href="localHub"
+                ><AppIcon name="layers" :size="17" />切换工作台</a
+              >
+              <template v-else
+                ><span class="menu-note">当前账号 · {{ session.username }}</span
+                ><button @click="leave">退出并切换账号</button></template
+              >
+            </div></Transition
+          >
+        </div>
+        <span v-else class="entry-indicator">{{ preview ? '互动演示' : '教室工作台' }}</span>
+      </div>
+    </header>
+    <div id="main-content" ref="content" tabindex="-1">
+      <p v-if="initializing" class="loading-line page-frame" role="status">正在打开工作台…</p>
+      <RoleEntry
+        v-else-if="!session"
+        :preview="preview"
+        :busy="busy"
+        :error="problem"
+        @enter="login"
+        @login="login"
+      />
+      <main v-else class="desk-frame page-frame" :key="session.role">
+        <div v-if="problem" role="alert" class="service-error">
+          <span>{{ problem }}</span
+          ><button @click="refresh">重试</button>
+        </div>
+        <div v-if="actionError" role="alert" class="service-error">
+          <span>{{ actionError }}</span
+          ><button aria-label="关闭操作提示" @click="actionError = ''">关闭</button>
+        </div>
+        <StudentDesk
+          v-if="session.role === 'student'"
+          v-model:start="start"
+          v-model:end="end"
           :busy="busy"
-          @add="mutate('/occupancies', 'POST', $event, '临时用室已登记。')"
-          @remove="mutate('/occupancies/' + $event, 'DELETE', undefined, '临时用室已撤销。')"
+          :board="board"
+          @move="move"
+          @mutate="mutate"
         />
-      </aside>
+        <StaffDesk
+          v-else
+          :user="session"
+          :busy="busy"
+          :board="board"
+          :items="bookings"
+          @changed="refresh"
+          @mutate="mutate"
+        />
+        <button v-if="!preview" class="manual-refresh" data-testid="refresh" @click="refresh">
+          <AppIcon name="reset" :size="14" />刷新数据
+        </button>
+      </main>
     </div>
-  </main>
+    <div class="toast-wrap" role="status" aria-live="polite">
+      <Transition name="toast"
+        ><div v-if="feedback" :key="feedback" class="app-toast">
+          <AppIcon name="check" :size="17" />{{ feedback
+          }}<button aria-label="关闭提示" @click="announce('')">
+            <AppIcon name="close" :size="14" />
+          </button></div
+      ></Transition>
+    </div>
+  </div>
 </template>

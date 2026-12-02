@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <title>选择工作台 · 哪间空</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #faf9f6; --ink: #282924; --muted: #62635b; --line: #d9d8cf;
+      --clay: #a14d32; --sage: #506756;
+      --serif: "Songti SC", "Noto Serif CJK SC", "SimSun", "STSong", serif;
+      --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      font-family: var(--sans); color: var(--ink); background: var(--paper);
+    }
+    * {box-sizing: border-box}
+    body, h1, h2, p {margin: 0}
+    body {min-width: 280px}
+    .wrap {max-width: 1040px; width: calc(100% - 80px); margin-inline: auto}
+    header {border-bottom: 1px solid var(--line)}
+    header .wrap {min-height: 72px; display: flex; align-items: center; justify-content: space-between}
+    .brand {display: inline-flex; gap: 10px; align-items: center; font: 700 1.45rem var(--serif)}
+    .mark {height: 25px; width: 17px; border: 2px solid var(--clay); border-right-width: 0; position: relative}
+    .mark::after {content: ""; position: absolute; top: 2px; bottom: -2px; right: 0; width: 7px; background: var(--clay); transform: skewY(-18deg); transform-origin: bottom right}
+    .local {font-size: .85rem; color: var(--muted)}
+    main {padding: clamp(36px,5.3vw,72px) 0 40px}
+    .intro {display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 26px; margin-bottom: 32px}
+    h1 {font: 650 clamp(2.6rem,5vw,4.65rem)/1.17 var(--serif); letter-spacing: -.07em}
+    .intro p {font-size: .98rem; color: var(--muted); line-height: 1.75; max-width: 27em; justify-self: end}
+    nav {border-top: 1px solid var(--ink)}
+    .desk {position: relative; display: grid; grid-template-columns: minmax(150px,.8fr) minmax(165px,1fr) auto; align-items: center; gap: 20px; min-height: 93px; padding: 16px 16px 16px 8px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none}
+    .desk strong {font: 650 clamp(1.35rem,2.1vw,1.75rem)/1.25 var(--serif)}
+    .desk span {font-size: .98rem; line-height: 1.55; color: var(--muted)}
+    .desk i {width: 33px; height: 33px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 100%; color: var(--clay); font: normal 1.15rem/1 var(--sans)}
+    .desk:hover,.desk:focus-visible {background: #f3ede5}
+    .desk:hover i,.desk:focus-visible i {border-color: var(--clay)}
+    .desk:focus-visible {outline: 2px solid var(--clay); outline-offset: -2px; z-index: 1}
+    .example {margin-top: clamp(30px,4.5vw,52px); display: grid; grid-template-columns: minmax(148px,.48fr) 2fr; align-items: baseline; gap: 20px}
+    h2 {color: var(--sage); font: 650 1.14rem/1.4 var(--serif)}
+    ol {list-style: none; display: flex; flex-wrap: wrap; gap: 5px 0; padding: 0; margin: 0}
+    li {font-size: .86rem; line-height: 1.8}
+    li+li::before {content: "→"; color: var(--muted); margin: 0 9px}
+    @media(max-width: 740px) {
+      .wrap {width: calc(100% - 40px)}
+      .intro {grid-template-columns: 1fr; gap: 10px; margin-bottom: 24px}
+      .intro p {justify-self: start}
+      .example {grid-template-columns: 1fr; gap: 10px}
+    }
+    @media(max-width: 520px) {
+      header .wrap {min-height: 58px}
+      main {padding-top: 36px}
+      .desk {grid-template-columns: 1fr auto; gap: 3px 12px; min-height: 84px; padding: 13px 5px}
+      .desk strong {font-size: 1.28rem}
+      .desk span {grid-column: 1; font-size: .85rem}
+      .desk i {grid-column: 2; grid-row: 1 / 3; width: 29px; height: 29px}
+      .example ol {display: grid; grid-template-columns: 1fr 1fr; counter-reset: move; gap: 4px 8px}
+      .example li {counter-increment: move}
+      .example li::before {content: counter(move) "."; font-variant-numeric: tabular-nums; margin: 0 5px 0 0; color: var(--sage)}
+    }
+    @media(max-width: 350px) {.wrap {width: calc(100% - 28px)} .example ol {grid-template-columns: 1fr}}
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><span class="brand"><i class="mark" aria-hidden="true"></i>哪间空</span><span class="local">本机完整版</span></div></header>
+  <main class="wrap">
+    <div class="intro"><h1>选择工作台</h1><p>每个入口在新标签页打开。三个角色共用当天的教室安排。</p></div>
+    <nav aria-label="角色工作台">
+      <a class="desk" href="http://127.0.0.1:18081/" target="_blank" rel="noopener"><strong>学生</strong><span>找自习教室，查看换室提醒</span><i aria-hidden="true">↗</i></a>
+      <a class="desk" href="http://127.0.0.1:18082/" target="_blank" rel="noopener"><strong>社团借用人</strong><span>申请活动用室，查看审批进度</span><i aria-hidden="true">↗</i></a>
+      <a class="desk" href="http://127.0.0.1:18083/" target="_blank" rel="noopener"><strong>管理员</strong><span>审批借用申请，管理临时安排</span><i aria-hidden="true">↗</i></a>
+    </nav>
+    <section class="example" aria-labelledby="example"><h2 id="example">演示一次换室</h2>
+      <ol><li>学生关注 305 至 16:00</li><li>社团申请 305 的 15:10 答辩</li><li>管理员批准</li><li>学生改选 308</li></ol>
+    </section>
+  </main>
+</body>
+</html>

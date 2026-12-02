@@ -68,12 +68,18 @@ export function minutes(value: string) {
 export class ApiError extends Error {
   constructor(
     message: string,
-    public status: number
+    public status: number,
   ) {
     super(message)
   }
 }
+type PreviewTransport = (path: string, method: string, body?: unknown) => Promise<unknown>
+let previewTransport: PreviewTransport | undefined
+export function installPreviewTransport(transport: PreviewTransport) {
+  previewTransport = transport
+}
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  if (previewTransport) return (await previewTransport(path, method, body)) as T
   const response = await fetch('/api' + path, {
     method,
     credentials: 'same-origin',
