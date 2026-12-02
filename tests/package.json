@@ -1,0 +1,6 @@
+{
+  "name": "roomfinder-browser-checks",
+  "private": true,
+  "scripts": {"course": "node course.cjs"},
+  "devDependencies": {"playwright": "1.62.1"}
+}
